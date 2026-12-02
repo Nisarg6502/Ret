@@ -44,7 +44,7 @@ float dunes(vec2 p,vec2 W,float lam,float H,float S,float g0,float sd,float tr,f
 // wander factor, along-arm <= 0.25, pedestal ~0.05: every face stays under the angle of repose.
 float star(vec2 p,float Hm,float gH){
   vec2 c=floor(p/1800.);float h=0.;
-  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+  for(int j=-1;j<=1+uZ;j++)for(int i=-1;i<=1+uZ;i++){
     ivec2 k=ivec2(c)+ivec2(i,j);uint q=hsh(k+ivec2(7001,9113));
     if((q&3u)==0u)continue;
     vec2 d=p-(vec2(k)+.2+.6*vec2(float((q>>3)&255u),float((q>>11)&255u))/255.)*1800.;
@@ -53,7 +53,7 @@ float star(vec2 p,float Hm,float gH){
     if(dot(d,d)>R*R)continue;
     float rb=min(2.*L,1400.),db=length(d)/rb,hb=db<1.?.2*H*(1.-db)*(1.-db):0.;
     float na=2.+float((q>>27)&1u)+float((q>>28)&1u)+float((q>>2)&1u),a0=float(q>>29)*.785398+hf(k+ivec2(5,5)),ha=0.;
-    for(int m=0;m<5;m++){
+    for(int m=0;m<5+uZ;m++){
       if(float(m)>=na)break;
       float r1=hf(k+ivec2(m*31,77)),r2=hf(k+ivec2(m*31,78)),r3=hf(k+ivec2(m*31,79));
       float an=a0+float(m)*6.2831853/na+.9*(r1-.5);
@@ -80,7 +80,7 @@ float seif(vec2 p,float H0,float gH){
   float w=170.*gn(vec2(u/2600.,3.1))+55.*gn(vec2(u/800.,8.7));
   float dw=(170.*gn(vec2((u+20.)/2600.,3.1))+55.*gn(vec2((u+20.)/800.,8.7))-w)/20.;
   float gp=sqrt(1.+dw*dw),vv=(v+w)/1600.,k0=floor(vv+.5),h=0.;
-  for(int i=-1;i<=1;i++){
+  for(int i=-1;i<=1+uZ;i++){
     float k=k0+float(i),d=(vv-k)*1600.;
     float Hr=H0*(.5+.5*gn(vec2(u/2600.,k*7.31)))*smoothstep(-.5,.15,gn(vec2(u/7000.,k*3.17+1.)));
     if(Hr<=0.)continue;
@@ -95,7 +95,7 @@ float seif(vec2 p,float H0,float gH){
 // slope of the crescent's own height falloff toward the horns.
 float mbar(vec2 p,float Hm,float gH){
   vec2 W=uWind,Wp=vec2(-W.y,W.x),c=floor(p/3200.);float h=0.;
-  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+  for(int j=-1;j<=1+uZ;j++)for(int i=-1;i<=1+uZ;i++){
     ivec2 k=ivec2(c)+ivec2(i,j);uint q=hsh(k+ivec2(331,1999));
     if((q&7u)==0u)continue;
     vec2 d=p-(vec2(k)+.3+.4*vec2(float((q>>3)&255u),float((q>>11)&255u))/255.)*3200.;
@@ -165,7 +165,7 @@ float terrain(vec2 p,float s,out vec4 at){
     float l3;vec4 w3;
     float m0=big/max(b1,1e-4);
     float dd=0.;
-    for(int i=0;i<6;i++){float a=float(i)*1.0471976;dd=max(dd,abs(mega(p+vec2(cos(a),sin(a))*120.,E,gH,S,l3,w3)-m0));}
+    for(int i=0;i<6+uZ;i++){float a=float(i)*1.0471976;dd=max(dd,abs(mega(p+vec2(cos(a),sin(a))*120.,E,gH,S,l3,w3)-m0));}
     float sk=(1.-lw*b1)*(1.-smoothstep(.025,.1,b1*dd/120.)),l2;
     if(sk>0.)small=b2*sk*dunes(p,uWind,110.,sH,S,.2*(1.-S),5.3,.5543,.004,0.,l2);
   }

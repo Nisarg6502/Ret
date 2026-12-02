@@ -64,7 +64,7 @@ function findSpawn() {
 }
 
 let canvas, terr, atm, post, parts, clim, hdr = null, stepDist = 0, dyn = 1, ready = false, started = false;
-let last = 0, time = 0, frames = 0, ftAcc = 0, ftN = 0, hudOn = true;
+let last = 0, time = 0, frames = 0, ftAcc = 0, ftN = 0, hudOn = true, readyFrames = 0, maxPending = 1;
 let spawn = [0, 0];
 
 function hhmm(h) {
@@ -273,7 +273,7 @@ function frame(now) {
   const VP = viewProj(cam.yaw, cam.pitch, fovY, aspect, 0.15, 150000);
   const IVP = inv4(VP);
 
-  terr.update(cam.pos, keyDir, seed, WIND, frames === 0 || shadowBoost-- > 0 ? 9 : clock.speed >= 600 ? 3 : 1);
+  terr.update(cam.pos, keyDir, seed, WIND, shadowBoost-- > 0 ? 9 : clock.speed >= 600 ? 3 : 1, dt);
   const u = atm.update(sun, moon, sunK, mp.illum, cam.pos[1], dust, IVP, keyMoon);
   const anchor = terr.anchor();
   parts.update(dt, cam.pos, terr.level(0), terr.level(1), anchor, clim, time, seed);
@@ -320,9 +320,16 @@ function frame(now) {
   const gst = 1 + 0.5 * gn((q[0] - W[0] * clim.u10 * time * 0.9) / 70, (q[1] - W[1] * clim.u10 * time * 0.9) / 70);
   updateAudio(clim.u10 * gst * (cam.mode === 'fly' ? 1.4 : 1), Math.max(0, Math.min(1, (clim.ustar * gst - 0.21) / 0.15)));
 
-  if (frames++ === 2 && !started) {
-    $('go').disabled = false;
-    $('status').textContent = TOUCH ? 'Best in landscape' : 'Mouse and keyboard, or a gamepad';
+  frames++;
+  const pend = terr.pending();
+  maxPending = Math.max(maxPending, pend);
+  if (pend === 0) readyFrames++;
+  if (!started) {
+    if (pend > 0) $('status').textContent = `Shaping dunes ${Math.round(100 * (1 - pend / maxPending))}%`;
+    else if ($('go').disabled && readyFrames > 2) {
+      $('go').disabled = false;
+      $('status').textContent = TOUCH ? 'Best in landscape' : 'Mouse and keyboard, or a gamepad';
+    }
   }
   if (started) {
     $('clock').innerHTML = `<b>${hhmm(clock.hours)}</b>  ${clock.speed ? '×' + clock.speed : 'paused'}`;
@@ -334,7 +341,7 @@ function frame(now) {
     const deg = ((cam.yaw * 180) / Math.PI + 360) % 360;
     $('cstrip').style.transform = `translateX(${-((deg / 15) * 24 + 24 * 24) + $('compass').clientWidth / 2 - 12}px)`;
   }
-  window.__ret = { frames, cam, clock, sun: sp, moon: mp, clim };
+  window.__ret = { frames: readyFrames, cam, clock, sun: sp, moon: mp, clim };
 }
 
 function boot() {
