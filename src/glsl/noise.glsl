@@ -1,6 +1,9 @@
 // Integer hash + gradient noise. Bit-exact twin of src/world.js (hsh, gn, fbm).
 #define PI 3.14159265
 uniform uint uSeed;
+// Always 0. Used in loop bounds so shader compilers (notably Direct3D's) cannot unroll and inline
+// the heavy terrain loops, which otherwise makes compile times explode.
+uniform int uZ;
 uint hsh(ivec2 p){
   uint h=uint(p.x)*0x8da6b343u+uint(p.y)*0xd8163841u+uSeed*0xcb1ab31fu;
   h^=h>>16;h*=0x7feb352du;h^=h>>15;h*=0x846ca68bu;h^=h>>16;
@@ -18,6 +21,6 @@ float gn(vec2 x){
 }
 float fbm(vec2 p,int o){
   float s=0.,a=.5;
-  for(int i=0;i<o;i++){s+=a*gn(p);p=vec2(1.6*p.x-1.2*p.y,1.2*p.x+1.6*p.y)+17.3;a*=.5;}
+  for(int i=0;i<o+uZ;i++){s+=a*gn(p);p=vec2(1.6*p.x-1.2*p.y,1.2*p.x+1.6*p.y)+17.3;a*=.5;}
   return s;
 }
