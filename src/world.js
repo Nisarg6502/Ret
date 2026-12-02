@@ -161,8 +161,33 @@ function net(px, pz, H, S, gH) {
   return Math.max(dunes(px, pz, w1x, w1z, 850, H, S, 0.06, 1.7, 0.6009, 0.15, gH), dunes(px, pz, w2x, w2z, 720, H * 0.85, S, 0.06, 8.3, 0.6009, 0.15, gH));
 }
 const erg = (px, pz) =>
-  sstep(-0.5, 0, 1.2 * gn(px / 16000 + 7.7, pz / 16000 + 7.7) + 0.5 * gn(px / 5200 + 1.3, pz / 5200 + 1.3) +
-    0.9 * Math.exp(-(px * px + pz * pz) / 3.6e7));
+  sstep(-0.48, 0, 1.2 * gn(px / 16000 + 7.7, pz / 16000 + 7.7) + 0.5 * gn(px / 5200 + 1.3, pz / 5200 + 1.3) +
+    0.9 * Math.exp(-(px * px + pz * pz) / 3.6e7) - 1.3 * Math.exp(-((px + 2500) ** 2 + (pz - 11000) ** 2) / 5e7));
+export const ergAt = erg;
+// Wadi strength (twin of wadi()).
+export function wadi(px, pz) {
+  const n = gn(px / 2800 + 3, pz / 2800 + 9) + 0.35 * gn(px / 900 + 1, pz / 900 + 1);
+  return 1 - sstep(0.015, 0.08, Math.abs(n));
+}
+// Oases (twin of oasis()/oasisLevel()): nearest pond {x, z, d, r, wl}.
+export function oasisNear(px, pz) {
+  const cx = Math.floor(px / 9000), cz = Math.floor(pz / 9000);
+  let best = { x: -1800, z: 2100, r: 95, d: Math.hypot(px + 1800, pz - 2100) };
+  let bd = 1e9, bo = null, br = 0;
+  for (let j = -1; j <= 1; j++)
+    for (let i = -1; i <= 1; i++) {
+      const kx = cx + i, kz = cz + j, q = hsh(kx + 4441, kz + 7717);
+      if ((q & 3) === 0) continue;
+      const ox = (kx + 0.25 + (0.5 * ((q >>> 2) & 255)) / 255) * 9000, oz = (kz + 0.25 + (0.5 * ((q >>> 10) & 255)) / 255) * 9000;
+      const d = Math.hypot(px - ox, pz - oz);
+      if (d < bd) (bd = d), (bo = [ox, oz]), (br = 70 + (70 * ((q >>> 18) & 255)) / 255);
+    }
+  if (bd < best.d) best = { x: bo[0], z: bo[1], r: br, d: bd };
+  // water level uses the nearest pond centre with the same tie rule as the shader
+  const lo = bd < Math.hypot(px + 1800, pz - 2100) || !bo ? (bo || [-1800, 2100]) : [-1800, 2100];
+  best.wl = 55 * fbm(lo[0] / 9000, lo[1] / 9000, 4) + 18 * fbm(lo[0] / 2600 + 50, lo[1] / 2600 + 50, 3) - 3;
+  return best;
+}
 const rw = (n) => sstep(0, 0.4, n);
 const ex = (x, z, cx, cz, s2) => Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / s2);
 // Regime weights (twin of regimes()): returns [star, linear, network, megabarchan, transverse].
@@ -222,17 +247,30 @@ export function terrain(px, pz, s = 1, at) {
   const sand = base + big + small + det;
   const rr = fbm(px / 2600 + 9, pz / 2600 + 9, 5) + 0.3 * gn(px / 700, pz / 700), o = sstep(0.3, 0.62, rr), tt = rr * 7;
   let rk = base - 40 + o * (130 + 20 * (Math.floor(tt) + sstep(0.75, 0.95, tt - Math.floor(tt))));
+  const R = 1 - E;
+  if (R > 0) {
+    const pt = (fbm(px / 3200 + 21, pz / 3200 + 21, 4) + 0.5) * 4.5, stp = Math.floor(pt) + sstep(0.72, 0.92, pt - Math.floor(pt));
+    let hm = base + R * (6 + 18 * stp) - 11 * wadi(px, pz) - 5;
+    if (b3 > 0) hm += b3 * (1.6 * fbm(px / 38, pz / 38, 3) + 0.6 * fbm(px / 9, pz / 9, 2));
+    rk = Math.max(rk, hm);
+  }
   if (b3 > 0) rk += 3 * b3 * fbm(px / 50, pz / 50, 3);
+  let h = Math.max(sand, rk), wet = 0;
+  const oa = oasisNear(px, pz);
+  if (oa.d < oa.r + 1500) {
+    h = Math.min(h, oa.wl + Math.max(oa.d - oa.r, 0) * 0.36);
+    wet = (1 - sstep(oa.r - 1, oa.r + 1, oa.d)) * (h <= oa.wl + 0.01 ? 1 : 0) + 0.5 * (1 - sstep(oa.r, oa.r + 45, oa.d));
+  }
   if (at) {
     const gy = sstep(0.3, 0.45, gn(px / 15000 + 77, pz / 15000 + 77) + 0.6 * ex(px, pz, 7000, 7500, 1.6e7));
     const red = clamp(0.5 + 0.6 * gn(px / 9000 + 40, pz / 9000 + 40) + 0.2 * E + 0.3 * wr[1] - 0.15 * wr[2], 0.12, 1);
-    at[0] = sstep(0, 1.5, rk - sand);
-    at[1] = 0;
+    at[0] = sstep(0, 1.5, rk - sand) * (wet <= 0.01 ? 1 : 0);
+    at[1] = Math.min(wet, 1);
     at[2] = red + (0.02 - red) * gy;
     at[3] = S;
     at[4] = wr[0]; at[5] = wr[1]; at[6] = wr[2]; at[7] = wr[3];
   }
-  return Math.max(sand, rk);
+  return h;
 }
 
 // Ground height matching the rendered mesh exactly: 1 m lattice, triangles split along the

@@ -118,7 +118,34 @@ float net(vec2 p,float H,float S,float gH){
   float l1,l2;
   return max(dunes(p,W1,850.,H,S,.06,1.7,.6009,.15,gH,l1),dunes(p,W2,720.,H*.85,S,.06,8.3,.6009,.15,gH,l2));
 }
-float erg(vec2 p){return smoothstep(-.5,0.,1.2*gn(p/16000.+7.7)+.5*gn(p/5200.+1.3)+.9*exp(-dot(p,p)/3.6e7));}
+// Sand cover: 1 in the sand seas, 0 in rocky desert (hamada). A rocky region lies south of the start.
+float erg(vec2 p){vec2 r=p-vec2(-2500,11000);return smoothstep(-.48,0.,1.2*gn(p/16000.+7.7)+.5*gn(p/5200.+1.3)+.9*exp(-dot(p,p)/3.6e7)-1.3*exp(-dot(r,r)/5e7));}
+// Wadi (dry riverbed) strength: winding channels through rocky ground.
+float wadi(vec2 p){float n=gn(p/2800.+vec2(3.,9.))+.35*gn(p/900.+1.);return 1.-smoothstep(.015,.08,abs(n));}
+// Hidden oases: one per 9 km cell (most cells), plus one in a hollow of the star field near the
+// start. Returns (distance to the pond centre, pond radius, water level).
+vec3 oasis(vec2 p,float base0){
+  vec2 c=floor(p/9000.);vec3 best=vec3(1e9,0,0);
+  for(int j=-1;j<=1+uZ;j++)for(int i=-1;i<=1+uZ;i++){
+    ivec2 k=ivec2(c)+ivec2(i,j);uint q=hsh(k+ivec2(4441,7717));
+    if((q&3u)==0u)continue;
+    vec2 o=(vec2(k)+.25+.5*vec2(float((q>>2)&255u),float((q>>10)&255u))/255.)*9000.;
+    float d=length(p-o);if(d<best.x)best=vec3(d,70.+70.*float((q>>18)&255u)/255.,0.);
+  }
+  float d0=length(p-vec2(-1800,2100));if(d0<best.x)best=vec3(d0,95.,0.);
+  return best;
+}
+float oasisLevel(vec2 p){
+  vec2 c=floor(p/9000.);float bd=1e9;vec2 bo=vec2(-1800,2100);
+  for(int j=-1;j<=1+uZ;j++)for(int i=-1;i<=1+uZ;i++){
+    ivec2 k=ivec2(c)+ivec2(i,j);uint q=hsh(k+ivec2(4441,7717));
+    if((q&3u)==0u)continue;
+    vec2 o=(vec2(k)+.25+.5*vec2(float((q>>2)&255u),float((q>>10)&255u))/255.)*9000.;
+    float d=length(p-o);if(d<bd){bd=d;bo=o;}
+  }
+  if(length(p-vec2(-1800,2100))<bd)bo=vec2(-1800,2100);
+  return 55.*fbm(bo/9000.,4)+18.*fbm(bo/2600.+50.,3)-3.;
+}
 // Large dune layer. Regime scores -> weights (squared and normalised, so each landscape reads as
 // its own place; transverse fills what the others leave). Each form gets the gradient of its own
 // weight added to its slope budget, so blending never pushes a slope past the angle of repose.
@@ -175,11 +202,27 @@ float terrain(vec2 p,float s,out vec4 at){
   // sandstone outcrops rising out of the sand like islands, layered
   float rr=fbm(p/2600.+9.,5)+.3*gn(p/700.),o=smoothstep(.3,.62,rr),tt=rr*7.;
   float rk=base-40.+o*(130.+20.*(floor(tt)+smoothstep(.75,.95,fract(tt))));
+  // rocky desert (hamada): stepped plateaus with escarpments, cut by sandy wadis, boulder-rough
+  float R=1.-E;
+  if(R>0.){
+    float pt=(fbm(p/3200.+21.,4)+.5)*4.5,stp=floor(pt)+smoothstep(.72,.92,fract(pt));
+    float hm=base+R*(6.+18.*stp)-11.*wadi(p)-5.;
+    if(b3>0.)hm+=b3*(1.6*fbm(p/38.,3)+.6*fbm(p/9.,2));
+    rk=max(rk,hm);
+  }
   if(b3>0.)rk+=3.*b3*fbm(p/50.,3);
   // sand colour zones: white gypsum, pale gold, orange, deep red (linear dunes run redder)
   vec2 wg=p-vec2(7000,7500);
   float gy=smoothstep(.3,.45,gn(p/15000.+77.)+.6*exp(-dot(wg,wg)/1.6e7));
   float red=mix(clamp(.5+.6*gn(p/9000.+40.)+.2*E+.3*wr.y-.15*wr.z,.12,1.),.02,gy);
-  at=vec4(smoothstep(0.,1.5,rk-sand),0.,red,S);
-  return max(sand,rk);
+  float h=max(sand,rk);
+  // oasis: a pond in a hollow; banks no steeper than 0.36 (cone around the water), so slopes hold
+  vec3 oa=oasis(p,base);float wet=0.;
+  if(oa.x<oa.y+1500.){
+    float wl=oasisLevel(p);
+    h=min(h,wl+max(oa.x-oa.y,0.)*.36);
+    wet=(1.-smoothstep(oa.y-1.,oa.y+1.,oa.x))*step(h,wl+.01)+.5*(1.-smoothstep(oa.y,oa.y+45.,oa.x));
+  }
+  at=vec4(smoothstep(0.,1.5,rk-sand)*step(wet,.01),min(wet,1.),red,S);
+  return h;
 }

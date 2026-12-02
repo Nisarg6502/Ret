@@ -21,6 +21,14 @@ See [PLAN.md](PLAN.md) for the full design and the milestone plan.
   Smaller dunes and low zibar undulations cover all gentle ground. Sand colour zones range from
   white gypsum (a white-dune field lies to the south-east) through gold and orange to iron red, and
   layered sandstone outcrops rise out of the sand. No slope ever exceeds the angle of repose.
+- **Rocky desert** mixed with the sand seas: stepped plateaus, dark varnished gravel plains,
+  dry riverbeds (wadis) with sand in their beds, dead acacia-like trees and dry shrubs that sway in
+  the wind. The biggest rocky region lies south of the start, others to the west and east.
+- **Hidden oases**: ponds in dune hollows with palms, grass and water that mirrors the sky and the
+  sun. One lies in the star dunes about 2.5 km south-west of the start; more are scattered.
+- **Footprints** pressed into the sand as you walk, slowly refilled by blowing sand.
+- **Fantasy sky**: a gigantic sun and moon (the moon floods nights with silver light) and broad
+  banded rings.
 - **Sand** with wind ripples across the wind, darker heavy minerals in ripple troughs, grain
   flow on slip faces, the bright "opposition" glow away from the sun, and sparkling quartz grains.
 - **Night**: a moon with real phases and orbit that lights the sand silver and scatters moonlight

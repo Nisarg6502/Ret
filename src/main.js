@@ -9,6 +9,8 @@ import { setWorld, terrain, ground, wind, gn, ringTau } from './world.js';
 import { viewProj, inv4, clamp, rng, basis, smooth } from './math.js';
 import { createClimate } from './climate.js';
 import { createParticles } from './particles.js';
+import { createVeg } from './veg.js';
+import { createFootprints } from './footprints.js';
 import { initAudio, updateAudio, footstep, toggleMute, resumeAudio } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -63,7 +65,7 @@ function findSpawn() {
   return [bx, bz];
 }
 
-let canvas, terr, atm, post, parts, clim, hdr = null, stepDist = 0, dyn = 1, ready = false, started = false;
+let canvas, terr, atm, post, parts, veg, fp, clim, footSide = 1, hdr = null, stepDist = 0, dyn = 1, ready = false, started = false;
 let last = 0, time = 0, frames = 0, ftAcc = 0, ftN = 0, hudOn = true, readyFrames = 0, maxPending = 1;
 let spawn = [0, 0];
 
@@ -176,7 +178,7 @@ function updateCamera(dt) {
     cam.yaw += lx;
     cam.pitch = clamp(cam.pitch - ly, -1.45, 1.45);
   }
-  const fx = Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), rx = Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
+  const fx = Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), rx = Math.cos(cam.yaw), rz = Math.sin(cam.yaw), fx0 = fx, fz0 = fz;
   const p = cam.pos;
   if (cam.mode === 'attract') {
     // slow cinematic drift over the dunes
@@ -211,7 +213,14 @@ function updateCamera(dt) {
   p[2] += cam.vel[1] * dt;
   if (cam.onGround) {
     stepDist += Math.hypot(cam.vel[0], cam.vel[1]) * dt;
-    if (stepDist > (run ? 1.3 : 0.75)) (stepDist = 0), footstep(run ? 1 : 0.7);
+    if (stepDist > (run ? 1.3 : 0.75)) {
+      stepDist = 0;
+      footstep(run ? 1 : 0.7);
+      // press a print under the stepping foot, alternating left and right of the walking line
+      footSide = -footSide;
+      const fx = p[0] + rx * 0.12 * footSide + fx0 * 0.2, fz = p[2] + rz * 0.12 * footSide + fz0 * 0.2;
+      fp.stamp(fx, fz, Math.atan2(cam.vel[0], -cam.vel[1]), run ? 1 : 0.8);
+    }
   }
   const g = ground(p[0], p[2]) + EYE;
   if (cam.onGround) {
@@ -230,14 +239,15 @@ function frame(now) {
   const dt = Math.min(0.1, last ? (now - last) / 1000 : 0.016);
   last = now;
   if (!ready) {
-    if (![...terr.progs, ...atm.progs, ...post.progs, ...parts.progs].every((p) => p.ready())) return;
+    if (![...terr.progs, ...atm.progs, ...post.progs, ...parts.progs, ...veg.progs, ...fp.progs].every((p) => p.ready())) return;
     ready = true;
   }
   time += dt;
   clock.hours += (clock.speed * dt) / 3600;
   if (clock.hours >= 24) (clock.hours -= 24), (clock.day = (clock.day % 365) + 1);
+  // the intro flyover waits until the first terrain is built, so loading always finishes
   if (started || SHOT) updateCamera(dt);
-  else if (frames > 0) updateCamera(dt);
+  else if (readyFrames > 0) updateCamera(dt);
 
   // dynamic resolution: aim for 60 fps
   ftAcc += dt;
@@ -284,6 +294,20 @@ function frame(now) {
   const dn = 2.93e-4 * 273.15 * (1 / (clim.tAir + 273.15) - 1 / (clim.tSurf + 273.15));
   const mirC = Math.sqrt(2 * Math.max(dn, 0)) * 3.5; // drawn ~3.5x the physical angle so it reads on screens
 
+  // light from the sun and moon at the camera for particles and plants (Kasten-Young air mass)
+  const trans = (y) => {
+    if (y < -0.02) return [0, 0, 0];
+    const el = Math.asin(Math.max(y, 0)) * 57.3, m = 1 / (Math.max(y, 0) + 0.15 * Math.pow(el + 3.885, -1.253));
+    return [0.046, 0.108, 0.265].map((r) => Math.exp(-(r + 0.01 + dust) * m));
+  };
+  const ts = trans(sun[1]), tm = trans(moon[1]), sk = Math.max(sun[1] + 0.05, 0) * sunK;
+  const light = {
+    uSunD: sun, uMoonD: moon, uLs: ts.map((v) => v * sunK), uLm: tm.map((v) => v * mp.illum),
+    uAmb: [0.05 * sk + 2e-9 + 0.1 * mp.illum, 0.07 * sk + 3e-9 + 0.12 * mp.illum, 0.1 * sk + 4e-9 + 0.15 * mp.illum],
+  };
+  veg.update(cam.pos);
+  fp.update(dt, clim.transport);
+
   bindTarget(hdr);
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
@@ -292,24 +316,16 @@ function frame(now) {
   terr.draw(VP, cam.pos, {
     ...u, ...cloudU, uRes: [hdr.w, hdr.h], uWind: WIND, uSeed: seed, uKey: keyMoon ? 1 : 0, uPE: pe,
     uWd: clim.dir, uU10: clim.u10, uUs: clim.ustar, uTime: time, uRip: clim.ripple, uMirC: mirC,
+    uFp: fp.tex, uFpA: fp.origin(anchor), uFpT: fp.tile(anchor),
   });
+  veg.draw(VP, cam.pos, { ...light, uAP: u.uAP, uRes: [hdr.w, hdr.h], uKeyE: u.uKeyE, uPE: pe, uWd: clim.dir, uU10: clim.u10, uTime: time });
   gl.depthMask(false);
   atm.drawSky(IVP, {
     ...cloudU, uCel: celestialMatrix(clock.lat, clock.day, clock.hours), uPole: pole, uTime: time,
     uPix: fovY / hdr.h, uStarK: 120, uPE: pe, uSeed: seed,
   });
-  // particles: light from the sun and moon at the camera (Kasten-Young air mass for transmittance)
-  const trans = (y) => {
-    if (y < -0.02) return [0, 0, 0];
-    const el = Math.asin(Math.max(y, 0)) * 57.3, m = 1 / (Math.max(y, 0) + 0.15 * Math.pow(el + 3.885, -1.253));
-    return [0.046, 0.108, 0.265].map((r) => Math.exp(-(r + 0.01 + dust) * m));
-  };
-  const ts = trans(sun[1]), tm = trans(moon[1]), sk = Math.max(sun[1] + 0.05, 0) * sunK;
   const bs = basis(cam.yaw, cam.pitch);
-  parts.draw(VP, cam.pos, bs, {
-    uSunD: sun, uMoonD: moon, uLs: ts.map((v) => v * sunK), uLm: tm.map((v) => v * mp.illum),
-    uAmb: [0.05 * sk + 2e-9 + 0.1 * mp.illum, 0.07 * sk + 3e-9 + 0.12 * mp.illum, 0.1 * sk + 4e-9 + 0.15 * mp.illum],
-  }, pe, hdr.h / 2 / Math.tan(fovY / 2), [hdr.w, hdr.h], time, 0.5 + clim.transport * 1.5 + clim.heat * 0.3);
+  parts.draw(VP, cam.pos, bs, light, pe, hdr.h / 2 / Math.tan(fovY / 2), [hdr.w, hdr.h], time, 0.5 + clim.transport * 1.5 + clim.heat * 0.3);
   gl.depthMask(true);
   gl.disable(gl.DEPTH_TEST);
   const shim = clim.heat * smooth(0.15, 0.5, sun[1]) * (1 - smooth(5, 11, clim.u10)); // mixing breaks up shimmer
@@ -354,6 +370,8 @@ function boot() {
     post = createPost();
     parts = createParticles(terr.N, 128, TOUCH ? 64 : 128);
     clim = createClimate(windAngle);
+    veg = createVeg();
+    fp = createFootprints();
   } catch (e) {
     $('err').textContent = e.message;
     $('err').classList.remove('hide');
