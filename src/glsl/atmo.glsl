@@ -34,7 +34,7 @@ vec2 tUV(float r,float mu){
 vec3 tr(float r,float mu){return texture(uTrans,tUV(r,mu)).rgb;}
 vec3 msl(float r,float mu){return texture(uMS,sub(vec2(mu*.5+.5,clamp((r-RG)/(RT-RG),0.,1.)),vec2(32))).rgb;}
 // sun visibility over the planet's limb, softened over the solar disc
-float limb(float r,float mu){float h=-sqrt(max(0.,1.-RG*RG/(r*r)));return smoothstep(h-.0047,h+.0047,mu);}
+float limb(float r,float mu){float h=-sqrt(max(0.,1.-RG*RG/(r*r)));return smoothstep(h-.02,h+.02,mu);}
 // Scattered light along a ray of length tmax from O. Quadratic step distribution.
 vec3 integ(vec3 O,vec3 D,vec3 S,float tmax,int N,out vec3 T){
   float cs=dot(D,S),pr=phR(cs),pm=phM(cs,.8),pd=phH(cs,.72);

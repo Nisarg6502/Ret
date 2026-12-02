@@ -193,7 +193,7 @@ function updateCamera(dt) {
   }
   const { mx, mz, run, jump } = state;
   if (cam.mode === 'fly') {
-    const sp = run ? 140 : 28;
+    const sp = run ? 500 : 60;
     const cp = Math.cos(cam.pitch), sp2 = Math.sin(cam.pitch);
     p[0] += (fx * cp * mz + rx * mx) * sp * dt;
     p[2] += (fz * cp * mz + rz * mx) * sp * dt;
@@ -202,7 +202,7 @@ function updateCamera(dt) {
     return;
   }
   // walking
-  const speed = run ? 4.6 : 1.9;
+  const speed = run ? 11 : 2.8;
   let tx = (fx * mz + rx * mx) * speed, tz = (fz * mz + rz * mx) * speed;
   const k = Math.min(1, dt * (cam.onGround ? 9 : 1.5));
   cam.vel[0] += (tx - cam.vel[0]) * k;
@@ -313,7 +313,8 @@ function frame(now) {
   gl.depthMask(true);
   gl.disable(gl.DEPTH_TEST);
   const shim = clim.heat * smooth(0.15, 0.5, sun[1]) * (1 - smooth(5, 11, clim.u10)); // mixing breaks up shimmer
-  post.run(hdr, dt, time, 0.17, 0.045, pe, shim, IVP, clim.heat * smooth(0.2, 0.5, sun[1]), mirC);
+  const night = 1 - smooth(-0.2, -0.03, sun[1]);
+  post.run(hdr, dt, time, 0.17 * (1 - 0.45 * night), 0.045, pe, shim, IVP, clim.heat * smooth(0.2, 0.5, sun[1]), mirC, night);
 
   // wind at the listener: daily wind times the local gust field
   const q = [cam.pos[0] - anchor[0], cam.pos[2] - anchor[1]], W = clim.dir;

@@ -167,10 +167,10 @@ float terrain(vec2 p,float s,out vec4 at){
     float dd=0.;
     for(int i=0;i<6+uZ;i++){float a=float(i)*1.0471976;dd=max(dd,abs(mega(p+vec2(cos(a),sin(a))*120.,E,gH,S,l3,w3)-m0));}
     float sk=(1.-lw*b1)*(1.-smoothstep(.025,.1,b1*dd/120.)),l2;
-    if(sk>0.)small=b2*sk*dunes(p,uWind,110.,sH,S,.2*(1.-S),5.3,.5543,.004,0.,l2);
+    if(sk>0.)small=b2*sk*dunes(p,uWind,110.,sH,S*.45,.25+.2*(1.-S),5.3,.5543,.004,0.,l2);
   }
   // zibar: low rolling undulations of coarse sand, so no ground is ever flat
-  if(b3>0.)det=b3*(.5*fbm(p/70.,3)+2.2*fbm(p/190.+3.,3));
+  if(b3>0.)det=b3*(.5*fbm(p/70.,3)+3.2*fbm(p/190.+3.,3));
   float sand=base+big+small+det;
   // sandstone outcrops rising out of the sand like islands, layered
   float rr=fbm(p/2600.+9.,5)+.3*gn(p/700.),o=smoothstep(.3,.62,rr),tt=rr*7.;

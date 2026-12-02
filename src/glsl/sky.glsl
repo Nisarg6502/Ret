@@ -31,12 +31,12 @@ vec3 milky(vec3 e){
   float I=exp(-b*b/(w*w))*(.3+.7*core)*(.25+n*n*1.3)*rift+.08*exp(-b*b/.3);
   return vec3(1.,.92,.82)*I*7e-9;
 }
-// Rings in the equatorial plane, 1.85 to 2.25 planet radii: dark dusty material, banded, one gap.
+// Rings in the equatorial plane, 1.55 to 2.8 planet radii: broad, banded, with two gaps.
 float ringTau(float r){
-  float x=(r-1.85)/.4;
+  float x=(r-1.55)/1.25;
   if(x<0.||x>1.)return 0.;
-  float t=.12+.6*smoothstep(.05,.35,x)-.55*smoothstep(.56,.6,x)*(1.-smoothstep(.65,.7,x))
-         +.22*gn(vec2(x*38.,.5))+.1*gn(vec2(x*210.,2.5));
+  float t=.15+.7*smoothstep(.05,.3,x)-.6*smoothstep(.5,.53,x)*(1.-smoothstep(.57,.6,x))-.4*smoothstep(.78,.8,x)*(1.-smoothstep(.82,.84,x))
+         +.3*gn(vec2(x*30.,.5))+.15*gn(vec2(x*160.,2.5));
   return max(t,0.)*smoothstep(0.,.04,x)*(1.-smoothstep(.93,1.,x));
 }
 vec4 rings(vec3 D){
@@ -50,7 +50,7 @@ vec4 rings(vec3 D){
   float L;
   if(ms>0.)L=a/(a+mv)*(1.-exp(-tau*(1./a+1./mv)));
   else{float d=a-mv;L=abs(d)<1e-3?a*tau/(mv*mv)*exp(-tau/mv):a*(exp(-tau/a)-exp(-tau/mv))/d;}
-  return vec4(vec3(.62,.56,.48)*.06*L*sh,exp(-tau/mv));
+  return vec4(vec3(.68,.6,.5)*.1*L*sh,exp(-tau/mv));
 }
 void main(){
   vec4 c=uIVP*vec4(vUv*2.-1.,1,1);vec3 D=normalize(c.xyz/c.w);
@@ -59,7 +59,7 @@ void main(){
     vec3 e=uCel*D;
     bg=uStarK*stars(e,max(D.y,0.))+milky(e);
     // moon: Lommel-Seeliger shading, maria, faint planetshine on the dark side
-    float rm=.0045,cm=dot(D,uMoon);
+    float rm=.055,cm=dot(D,uMoon); // a gigantic moon, 3.2 deg radius
     if(cm>cos(rm*1.5+uPix*2.)){
       vec3 q=(D-uMoon*cm)/rm;float l2=dot(q,q),z=sqrt(max(0.,1.-l2));
       vec3 n=normalize(q-uMoon*z),b1=normalize(cross(uMoon,vec3(0,1,0))),b2=cross(b1,uMoon);
@@ -68,15 +68,16 @@ void main(){
       bg=mix(bg,L,1.-smoothstep(1.-uPix/rm,1.+uPix/rm,sqrt(l2)));
     }
   }
-  float a=acos(clamp(dot(D,uSun),-1.,1.)),rs0=.004653;
+  // fantasy-sized sun: 1.15 deg radius (~3x Earth's), same total light so radiance is lower
+  float a=acos(clamp(dot(D,uSun),-1.,1.)),rs0=.02;
   if(a<rs0+uPix){
     float x=min(a/rs0,1.),mu=sqrt(1.-x*x);
-    bg+=14702.*(1.-.6*(1.-mu))/.8*smoothstep(rs0+uPix*.5,rs0-uPix*.5,a);
+    bg+=796.*(1.-.6*(1.-mu))/.8*smoothstep(rs0+uPix*.5,rs0-uPix*.5,a);
   }
   // rings: physically far brighter than moonlit sand at night; softly capped (an exposure choice)
   // so the sunlit arc keeps its banding instead of flooding the night
   vec4 rg=rings(D);
-  bg=bg*rg.a+rg.rgb/(1.+rg.rgb*uPE*.12);
+  bg=bg*rg.a+rg.rgb/(1.+rg.rgb*uPE*.4);
   vec3 col=skyL(D)+T*bg;
   // cloud deck
   if(D.y>.012){

@@ -216,9 +216,9 @@ export function terrain(px, pz, s = 1, at) {
       dd = Math.max(dd, Math.abs(mega(px + Math.cos(a) * 120, pz + Math.sin(a) * 120, E, gH, S) - m0));
     }
     const sk = (1 - lw * b1) * (1 - sstep(0.025, 0.1, (b1 * dd) / 120));
-    if (sk > 0) small = b2 * sk * dunes(px, pz, WX, WZ, 110, sH, S, 0.2 * (1 - S), 5.3, 0.5543, 0.004, 0);
+    if (sk > 0) small = b2 * sk * dunes(px, pz, WX, WZ, 110, sH, S * 0.45, 0.25 + 0.2 * (1 - S), 5.3, 0.5543, 0.004, 0);
   }
-  if (b3 > 0) det = b3 * (0.5 * fbm(px / 70, pz / 70, 3) + 2.2 * fbm(px / 190 + 3, pz / 190 + 3, 3));
+  if (b3 > 0) det = b3 * (0.5 * fbm(px / 70, pz / 70, 3) + 3.2 * fbm(px / 190 + 3, pz / 190 + 3, 3));
   const sand = base + big + small + det;
   const rr = fbm(px / 2600 + 9, pz / 2600 + 9, 5) + 0.3 * gn(px / 700, pz / 700), o = sstep(0.3, 0.62, rr), tt = rr * 7;
   let rk = base - 40 + o * (130 + 20 * (Math.floor(tt) + sstep(0.75, 0.95, tt - Math.floor(tt))));
@@ -251,9 +251,9 @@ export function resetGroundCache() { cx = cz = NaN; }
 
 // Ring optical depth at radius r (planet radii). Twin of ringTau() in glsl/sky.glsl.
 export function ringTau(r) {
-  const x = (r - 1.85) / 0.4;
+  const x = (r - 1.55) / 1.25;
   if (x < 0 || x > 1) return 0;
-  const t = 0.12 + 0.6 * sstep(0.05, 0.35, x) - 0.55 * sstep(0.56, 0.6, x) * (1 - sstep(0.65, 0.7, x)) +
-    0.22 * gn(x * 38, 0.5) + 0.1 * gn(x * 210, 2.5);
+  const t = 0.15 + 0.7 * sstep(0.05, 0.3, x) - 0.6 * sstep(0.5, 0.53, x) * (1 - sstep(0.57, 0.6, x)) - 0.4 * sstep(0.78, 0.8, x) * (1 - sstep(0.82, 0.84, x)) +
+    0.3 * gn(x * 30, 0.5) + 0.15 * gn(x * 160, 2.5);
   return Math.max(t, 0) * sstep(0, 0.04, x) * (1 - sstep(0.93, 1, x));
 }
