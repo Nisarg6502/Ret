@@ -6,7 +6,7 @@ in vec3 vRel;in vec2 vQ,vT0,vT1;in float vM,vH;
 uniform highp sampler2DArray uA,uGr,uSh;
 uniform int uL,uLast;uniform vec4 uFine;
 uniform sampler2D uSH;uniform highp sampler3D uAP;
-uniform vec3 uSun,uMoon;uniform float uR,uSunK,uMoonE,uKeyE,uPE,uU10,uUs,uTime,uRip,uMirC;uniform int uKey;
+uniform float uKeyE,uPE,uU10,uUs,uTime,uRip,uMirC;uniform int uKey;uniform sampler2D uFp;uniform vec2 uFpA,uFpT;
 uniform vec2 uRes,uWind,uWd;
 out vec4 o;
 vec3 irr(vec3 n){
@@ -30,13 +30,13 @@ void main(){
   if(vM>0.){gr=mix(gr,texture(uGr,vec3(vT1,l1)).xy,vM);at=mix(at,texture(uA,vec3(vT1,l1)),vM);sh=mix(sh,texture(uSh,vec3(vT1,l1)).r,vM);}
   float dist=length(vRel);vec3 V=-vRel/dist;
   vec3 N0=normalize(vec3(-gr.x,1,-gr.y)),N=N0;
-  float slope=length(gr),rock=at.x,salt=at.y,red=at.z;
+  float slope=length(gr),rock=at.x,wet=at.y,salt=0.,red=at.z;
   vec2 q=vQ;
   // --- sand
   // sand colour zones: white gypsum -> pale gold -> orange -> iron red
-  vec3 alb=red<.35?mix(vec3(.80,.77,.70),vec3(.63,.50,.35),smoothstep(0.,.35,red)):mix(vec3(.63,.50,.35),vec3(.56,.30,.15),(red-.35)/.65);
+  vec3 alb=red<.35?mix(vec3(.82,.79,.72),vec3(.68,.51,.31),smoothstep(0.,.35,red)):mix(vec3(.68,.51,.31),vec3(.62,.31,.12),(red-.35)/.65);
   alb*=1.+.06*gn(q*.013)+.04*gn(q*.11);
-  float sand=(1.-rock)*(1.-salt);
+  float water=step(.96,wet),sand=(1.-rock)*(1.-water);
   // wind ripples: crests across the wind, gentle stoss, steep lee, absent on slip faces and in the lee
   vec2 W=uWind,Wp=vec2(-W.y,W.x);
   float u=dot(q,W),v=dot(q,Wp);
@@ -65,6 +65,19 @@ void main(){
     float g=gn(vec2(dot(q,dp)*1.3,dot(q,dn)*.09))+.5*gn(vec2(dot(q,dp)*4.,dot(q,dn)*.3));
     alb*=1.+.09*g*sf;N=normalize(N+vec3(dp.x,0,dp.y)*g*.06*sf);
   }
+  // footprints: dents with a darker, disturbed floor; ripples are erased inside them
+  if(dist<45.&&sand>0.){
+    vec2 fu=(q+uFpA)/64.;float e=1./2048.;
+    vec2 ft=floor(fu)+uFpT;  // 64 m world tile of this fragment
+    vec2 fs=texture(uFp,fu).rg;
+    float fd=fs.r*step(abs(fs.g-(mod(ft.x*31.+ft.y*17.,255.)+1.)/255.),.002);
+    if(fd>.003){
+      float fx=texture(uFp,fu+vec2(e,0)).r-texture(uFp,fu-vec2(e,0)).r,fz=texture(uFp,fu+vec2(0,e)).r-texture(uFp,fu-vec2(0,e)).r;
+      float k=sand*(1.-smoothstep(25.,45.,dist));
+      N=normalize(mix(N,normalize(N0+vec3(fx,0,fz)*3.2),k*min(fd*3.,1.)));
+      alb*=1.-.16*fd*k;
+    }
+  }
   // --- sandstone: strata, cross-bedding, desert varnish
   if(rock>0.){
     float st=sin(vH*2.4+3.*gn(q*.004)+.8*gn(vec2(q.x+q.y,vH*4.)*.05));
@@ -72,10 +85,18 @@ void main(){
     ra=mix(ra,vec3(.16,.10,.07),.55*smoothstep(.1,.5,gn(q*.011))*smoothstep(.25,.6,slope));
     vec3 rn=vec3(gn(q*.7),0,gn(q*.7+9.))*.35+vec3(gn(q*3.1),0,gn(q*3.1+4.))*.12;
     N=normalize(mix(N,normalize(N0+rn),rock));
-    float cover=smoothstep(.35,.1,slope)*smoothstep(.0,.3,gn(q*.05)+.15);
+    // flat rock: desert pavement of dark varnished pebbles
+    float pv=1.-smoothstep(.12,.3,slope);
+    ra=mix(ra,vec3(.30,.22,.16)*(.75+.45*smoothstep(.0,.18,vor(q/.09)))*(.85+.25*gn(q*.06)),pv);
+    float cover=(1.-smoothstep(.1,.35,slope))*smoothstep(.0,.3,gn(q*.05)+.15)*(1.-.6*pv);
     alb=mix(alb,ra,rock*(1.-.8*cover));
   }
   // --- salt crust: polygon cracks with raised rims
+  // oasis fringe: damp sand and green grass toward the water
+  if(wet>0.&&water<.5){
+    float g=smoothstep(.12,.45,wet);
+    alb=mix(alb*(1.-.35*smoothstep(.0,.3,wet)),vec3(.10,.20,.05)*(.75+.5*gn(q*.35)),g*(.6+.4*gn(q*.05+3.)));
+  }
   if(salt>0.){
     float e=1.-smoothstep(.0,.06,vor(q/1.3))*(1.-smoothstep(.5,3.,dist*.02));
     vec3 sa=vec3(.80,.78,.73)*(1.-.35*e)*(.93+.07*gn(q*.5));
@@ -121,6 +142,15 @@ void main(){
       // grains in the air add their own scattered light above the bed and veil the ripples
       col=mix(col,alb*.3183*(Eg+irr(vec3(0,1,0))),st*.35)+alb*.3183*Eg*st*.55;
     }
+  }
+  // oasis water: sky reflection with Fresnel, the big sun's glitter path, dark green depths
+  if(water>.5){
+    vec2 wv=vec2(gn(q*.9+uTime*.35),gn(q*.9-uTime*.3+7.))*.05+vec2(gn(q*3.7-uTime),gn(q*3.7+uTime+3.))*.02;
+    vec3 Nw=normalize(vec3(wv.x,1,wv.y)),Rw=reflect(-V,Nw);
+    float fr=.02+.98*pow(1.-max(dot(Nw,V),0.),5.);
+    vec3 Tsun=tr(r,uSun.y)*limb(r,uSun.y)*uSunK;
+    col=skyL(Rw)*fr+vec3(.02,.06,.05)*.3183*irr(vec3(0,1,0))*(1.-fr)
+       +Tsun*pow(max(dot(Rw,uSun),0.),300.)*60.*fr;
   }
   vec4 ap=texture(uAP,vec3(gl_FragCoord.xy/uRes,sqrt(dist/32000.)));
   // alpha: 1 - mirage eligibility (line of sight grazing this surface below the critical angle)

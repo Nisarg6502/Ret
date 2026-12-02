@@ -47,11 +47,11 @@ vec3 agx(vec3 v){
   vec3 x2=v*v,x4=x2*x2;
   v=15.5*x4*x2-40.14*x4*v+31.96*x4-6.868*x2*v+.4298*x2+.1191*v-.00232;
   float l=dot(v,vec3(.2126,.7152,.0722));
-  v=pow(max(v,vec3(0)),vec3(1.3));v=l+1.25*(v-l);
+  v=pow(max(v,vec3(0)),vec3(1.32));v=l+1.42*(v-l);
   return mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,
               -.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116)*v;
 }
-uniform highp sampler2D uDepth;uniform mat4 uIVP;uniform float uPE,uShim,uMir,uMirC;
+uniform highp sampler2D uDepth;uniform mat4 uIVP;uniform float uPE,uShim,uMir,uMirC,uNight;
 void main(){
   // heat shimmer: hot air over the ground bends low grazing rays; strongest near the horizon,
   // over distant ground, on hot afternoons
@@ -81,7 +81,8 @@ void main(){
   float a=texelFetch(uExp,ivec2(0),0).x-log2(uPE),e=clamp(uKey/exp2(a),.05,3e7)/uPE;
   vec3 c=mix(texture(uSrc,uv).rgb,mir,mk)*e+texture(uBloom,vUv).rgb*uBloomK;
   // night vision: toward rod (scotopic) adaptation colour fades into a dim silvery blue
-  float n=.78*(1.-smoothstep(-26.,-15.,a));
+  // the moon here is bright, so also grade by the sun being down: a dim silver-blue night
+  float n=max(.78*(1.-smoothstep(-26.,-15.,a)),.62*uNight);
   float ls=dot(c,vec3(.06,.6,.34));
   c=mix(c,ls*vec3(.58,.72,1.)*.62,n);
   c=agx(c);

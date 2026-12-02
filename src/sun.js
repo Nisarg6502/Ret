@@ -60,9 +60,10 @@ export function moonPosition(latDeg, day, hours) {
   const elev = Math.asin(Math.max(-1, Math.min(1, sinEl)));
   const az = Math.atan2(-Math.sin(H) * Math.cos(dec), Math.cos(phi) * Math.sin(dec) - Math.sin(phi) * Math.cos(dec) * Math.cos(H));
   const ce = Math.cos(elev);
-  // phase angle (sun-moon-observer) in degrees, illuminance relative to the sun (full moon ~2.1e-6)
+  // phase angle (sun-moon-observer) in degrees, illuminance relative to the sun. The moon here is 5x
+  // Earth's moon in angular size, so 25x the light (full ~5e-5): nights are bright and silver.
   const pa = Math.abs(180 - ((el * 180) / Math.PI + 360) % 360);
-  const illum = 2.1e-6 * Math.pow(10, -0.4 * (0.026 * pa + 4e-9 * pa ** 4));
+  const illum = 5.2e-5 * Math.pow(10, -0.4 * (0.026 * pa + 4e-9 * pa ** 4));
   return { dir: [Math.sin(az) * ce, sinEl, -Math.cos(az) * ce], elev, azim: az, age, illum };
 }
 

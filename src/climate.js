@@ -30,7 +30,7 @@ export function createClimate(windAngle) {
     c.started = true;
     c.tAir = 0.55 * c.tSurf + 0.45 * (22 + 14 * ins);
     c.heat = Math.max(0, Math.min(1, (c.tSurf - 38) / 26)); // drives shimmer, thermals, dust devils
-    c.dust = 0.07 + 0.16 * Math.max(0, Math.min(1, (c.u10 - 6) / 7)) + 0.03 * c.heat;
+    c.dust = 0.035 + 0.12 * Math.max(0, Math.min(1, (c.u10 - 7) / 7)) + 0.015 * c.heat;
     c.cloudCov = 0.12 + 0.4 * (0.5 + 0.5 * gn(n * 0.6, 21.7));
     c.cloudWind = [c.dir[0] * 9 + 4, c.dir[1] * 9 - 3];
     c.cloudOff[0] += (c.cloudWind[0] * (dtReal + gameDt * 0.02)) / 1000;

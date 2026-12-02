@@ -10,6 +10,7 @@ import shadowFS from './glsl/t_shadow.glsl';
 import vertVS from './glsl/t_vert.glsl';
 import fragFS from './glsl/t_frag.glsl';
 import cloud from './glsl/cloud.glsl';
+import skyl from './glsl/skyl.glsl';
 
 export const LV = 9;
 const mod = (a, n) => ((a % n) + n) % n;
@@ -20,7 +21,7 @@ export function createTerrain(G = 128) {
   const pGen = program(FS_VS, noise + height + genFS, defs);
   const pGrad = program(FS_VS, gradFS, defs);
   const pShadow = program(FS_VS, shadowFS, defs);
-  const pDraw = program(vertVS, noise + atmo + cloud + fragFS, defs);
+  const pDraw = program(vertVS, noise + atmo + skyl + cloud + fragFS, defs);
   const progs = [pGen, pGrad, pShadow, pDraw];
 
   const arr = (ifmt, fmt, type, filter) => texture([N, N, LV], ifmt, fmt, type, filter, gl.REPEAT, 'array');
@@ -108,7 +109,8 @@ export function createTerrain(G = 128) {
     for (const [a, aw] of xs) for (const [b, bh] of ys) r.push([a, b, aw, bh]);
     return r;
   }
-  const pending = () => queue.length;
+  // chunks still owed to levels that are being generated from scratch (startup, teleports)
+  const pending = () => queue.reduce((n, q) => n + (fullLevels.has(q[0]) ? 1 : 0), 0);
 
   function update(cam, sun, seed, windDir, maxShadowLevels = 1, dt = 0.016) {
     if (Math.abs(cam[0] - anchor[0]) > 6000 || Math.abs(cam[2] - anchor[1]) > 6000)

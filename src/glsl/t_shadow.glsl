@@ -29,5 +29,5 @@ void main(){
     d=d*1.14+s*.3;
   }
   float a=atan(mx)-asin(clamp(uSun.y,-1.,1.));
-  o=vec4(clamp(.5-a/.0093,0.,1.));
+  o=vec4(clamp(.5-a/.04,0.,1.)); // penumbra from the 1.15 deg sun
 }
