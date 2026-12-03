@@ -249,9 +249,29 @@ export function terrain(px, pz, s = 1, at) {
   let rk = base - 40 + o * (130 + 20 * (Math.floor(tt) + sstep(0.75, 0.95, tt - Math.floor(tt))));
   const R = 1 - E;
   if (R > 0) {
-    const pt = (fbm(px / 3200 + 21, pz / 3200 + 21, 4) + 0.5) * 4.5, stp = Math.floor(pt) + sstep(0.72, 0.92, pt - Math.floor(pt));
-    let hm = base + R * (6 + 18 * stp) - 11 * wadi(px, pz) - 5;
+    const pt = (fbm(px / 3200 + 21, pz / 3200 + 21, 4) + 0.5) * 3, stp = Math.floor(pt) + sstep(0.75, 0.95, pt - Math.floor(pt));
+    let hm = base + R * (4 + 10 * stp) - 11 * wadi(px, pz) - 5;
     if (b3 > 0) hm += b3 * (1.6 * fbm(px / 38, pz / 38, 3) + 0.6 * fbm(px / 9, pz / 9, 2));
+    // mesas (twin of height.glsl)
+    const mn = fbm(px / 2600 + 33, pz / 2600 + 33, 4) + 0.25 * gn(px / 600, pz / 600) + b3 * 0.035 * fbm(px / 60 + 4, pz / 60 + 4, 3);
+    let ms = 70 * Math.max(sstep(0.14, 0.15, mn), 0.35 * sstep(0.07, 0.145, mn));
+    const un = fbm(px / 900 + 71, pz / 900 + 71, 3) + (mn - 0.3) * 1.6 + b3 * 0.03 * fbm(px / 40 + 9, pz / 40 + 9, 2);
+    ms += 30 * sstep(0.15, 0.16, mn) * Math.max(sstep(0.18, 0.19, un), 0.3 * sstep(0.12, 0.185, un));
+    hm += R * R * ms;
+    // hoodoos and buttes
+    if (b3 > 0) {
+      const hx = Math.floor(px / 700), hz = Math.floor(pz / 700);
+      for (let j = -1; j <= 1; j++)
+        for (let i = -1; i <= 1; i++) {
+          const kx = hx + i, kz = hz + j, q = hsh(kx + 919, kz + 4127);
+          if ((q & 1) === 0) continue;
+          const dx = px - (kx + 0.25 + (0.5 * ((q >>> 1) & 255)) / 255) * 700, dz = pz - (kz + 0.25 + (0.5 * ((q >>> 9) & 255)) / 255) * 700;
+          const rr = 8 + (17 * ((q >>> 17) & 255)) / 255, dl = Math.hypot(dx, dz) / rr;
+          if (dl > 1.4) continue;
+          const hh = (25 + (45 * (q >>> 25)) / 127) * (1 - sstep(0.82, 1, dl + 0.12 * gn((dx / rr) * 2, (dz / rr) * 2)));
+          hm += b3 * R * R * hh;
+        }
+    }
     rk = Math.max(rk, hm);
   }
   if (b3 > 0) rk += 3 * b3 * fbm(px / 50, pz / 50, 3);

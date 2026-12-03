@@ -40,8 +40,15 @@ function check(name, ok, detail = '') {
     const x = (rnd() - 0.5) * 30000, z = (rnd() - 0.5) * 30000;
     const h = terrain(x, z, 1, at);
     if (at[0] > 0.01) continue; // skip exposed rock
-    const gx = (terrain(x + e, z) - terrain(x - e, z)) / (2 * e);
-    const gz = (terrain(x, z + e) - terrain(x, z - e)) / (2 * e);
+    // all four neighbours must be sand too (a sample at the foot of a cliff would measure rock)
+    const na = new Array(8).fill(0), hs = [];
+    let rocky = false;
+    for (const [dx, dz] of [[e, 0], [-e, 0], [0, e], [0, -e]]) {
+      hs.push(terrain(x + dx, z + dz, 1, na));
+      if (na[0] > 0.01) rocky = true;
+    }
+    if (rocky) continue;
+    const gx = (hs[0] - hs[1]) / (2 * e), gz = (hs[2] - hs[3]) / (2 * e);
     const sl = Math.atan(Math.hypot(gx, gz)) * R2D;
     n++;
     hist[Math.min(9, Math.floor(sl / 4))]++;

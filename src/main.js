@@ -11,7 +11,8 @@ import { createClimate } from './climate.js';
 import { createParticles } from './particles.js';
 import { createVeg } from './veg.js';
 import { createFootprints } from './footprints.js';
-import { initAudio, updateAudio, footstep, toggleMute, resumeAudio } from './audio.js';
+import { createBirds } from './birds.js';
+import { initAudio, updateAudio, footstep, toggleMute, resumeAudio, birdCall } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
 const Q = Object.fromEntries(
@@ -65,7 +66,7 @@ function findSpawn() {
   return [bx, bz];
 }
 
-let canvas, terr, atm, post, parts, veg, fp, clim, footSide = 1, hdr = null, stepDist = 0, dyn = 1, ready = false, started = false;
+let canvas, terr, atm, post, parts, veg, fp, birds, clim, footSide = 1, callT = 0, hdr = null, stepDist = 0, dyn = 1, ready = false, started = false;
 let last = 0, time = 0, frames = 0, ftAcc = 0, ftN = 0, hudOn = true, readyFrames = 0, maxPending = 1;
 let spawn = [0, 0];
 
@@ -239,7 +240,7 @@ function frame(now) {
   const dt = Math.min(0.1, last ? (now - last) / 1000 : 0.016);
   last = now;
   if (!ready) {
-    if (![...terr.progs, ...atm.progs, ...post.progs, ...parts.progs, ...veg.progs, ...fp.progs].every((p) => p.ready())) return;
+    if (![...terr.progs, ...atm.progs, ...post.progs, ...parts.progs, ...veg.progs, ...fp.progs, ...birds.progs].every((p) => p.ready())) return;
     ready = true;
   }
   time += dt;
@@ -306,6 +307,8 @@ function frame(now) {
     uAmb: [0.05 * sk + 2e-9 + 0.1 * mp.illum, 0.07 * sk + 3e-9 + 0.12 * mp.illum, 0.1 * sk + 4e-9 + 0.15 * mp.illum],
   };
   veg.update(cam.pos);
+  veg.shadows(cam.pos, keyDir, { uWd: clim.dir, uU10: clim.u10, uTime: time });
+  const shU = veg.shadowUniforms();
   fp.update(dt, clim.transport);
 
   bindTarget(hdr);
@@ -316,9 +319,14 @@ function frame(now) {
   terr.draw(VP, cam.pos, {
     ...u, ...cloudU, uRes: [hdr.w, hdr.h], uWind: WIND, uSeed: seed, uKey: keyMoon ? 1 : 0, uPE: pe,
     uWd: clim.dir, uU10: clim.u10, uUs: clim.ustar, uTime: time, uRip: clim.ripple, uMirC: mirC,
-    uFp: fp.tex, uFpA: fp.origin(anchor), uFpT: fp.tile(anchor),
+    uFp: fp.tex, uFpA: fp.origin(anchor), uFpT: fp.tile(anchor), ...shU,
   });
-  veg.draw(VP, cam.pos, { ...light, uAP: u.uAP, uRes: [hdr.w, hdr.h], uKeyE: u.uKeyE, uPE: pe, uWd: clim.dir, uU10: clim.u10, uTime: time });
+  veg.draw(VP, cam.pos, { ...light, ...shU, uKey: keyMoon ? 1 : 0, uAP: u.uAP, uRes: [hdr.w, hdr.h], uKeyE: u.uKeyE, uPE: pe, uWd: clim.dir, uU10: clim.u10, uTime: time });
+  // birds by day; at night they roost
+  if (sun[1] > -0.05) {
+    const bd = birds.draw(VP, cam.pos, { ...light, uAP: u.uAP, uRes: [hdr.w, hdr.h], uKeyE: u.uKeyE, uPE: pe, uTime: time });
+    if (started && bd < 400 && (callT -= dt) < 0) (callT = 0.6 + Math.random() * 3), birdCall(Math.max(bd, 0) + 20);
+  }
   gl.depthMask(false);
   atm.drawSky(IVP, {
     ...cloudU, uCel: celestialMatrix(clock.lat, clock.day, clock.hours), uPole: pole, uTime: time,
@@ -372,6 +380,7 @@ function boot() {
     clim = createClimate(windAngle);
     veg = createVeg();
     fp = createFootprints();
+    birds = createBirds();
   } catch (e) {
     $('err').textContent = e.message;
     $('err').classList.remove('hide');

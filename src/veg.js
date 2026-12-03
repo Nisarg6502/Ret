@@ -2,7 +2,8 @@
 // then instanced around the camera. Placement is by 200 m blocks, cached, a few blocks per frame:
 // dead trees and shrubs in wadis and rocky desert (rare lone trees in the sand seas), palms and grass
 // around oases. Everything sways with the wind; tips move most.
-import { gl, program } from './gl.js';
+import { gl, program, texture } from './gl.js';
+import shadowmap from './glsl/shadowmap.glsl';
 import { terrain, ergAt, wadi, oasisNear } from './world.js';
 import { rng } from './math.js';
 import src from './glsl/veg.glsl';
@@ -123,7 +124,21 @@ function grass(seed) {
 }
 
 export function createVeg() {
-  const prog = program('#define VERT\n' + src, src);
+  const prog = program('#define VERT\n' + src, shadowmap + src);
+  const pDepth = program('#define VERT\n' + src, '#define DEPTH\n' + src);
+  // shadow maps: depth only, from the key light, around the camera (near and far cascades)
+  const SM = 2048, DEPTHR = 900, CASC = [50, 250];
+  const sm = CASC.map(() => {
+    const tex = texture([SM, SM], gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, gl.NEAREST);
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tex.tex, 0);
+    gl.drawBuffers([gl.NONE]);
+    gl.readBuffer(gl.NONE);
+    return { tex, fb, LVP: new Array(16).fill(0) };
+  });
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  let shOn = 0;
   const kinds = [
     { b: deadTree(11), r: 1400, cell: 26 },
     { b: shrub(5), r: 380, cell: 8 },
@@ -255,5 +270,38 @@ export function createVeg() {
     });
     gl.bindVertexArray(null);
   }
-  return { update, draw, progs: [prog] };
+  // Render plant depth from the key light L into the shadow map. Light space is texel-snapped in
+  // world coordinates so shadows do not crawl as the camera moves.
+  function shadows(cam, L, uniforms) {
+    shOn = L[1] > 0.03 ? 1 : 0;
+    if (!shOn) return;
+    const up0 = Math.abs(L[1]) < 0.99 ? [0, 1, 0] : [1, 0, 0];
+    const r = norm(cross(up0, L)), u = cross(L, r);
+    const cx = r[0] * cam[0] + r[1] * cam[1] + r[2] * cam[2], cy = u[0] * cam[0] + u[1] * cam[1] + u[2] * cam[2];
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.clearDepth(1);
+    pDepth.use({ ...uniforms, uCamO: [cam[0] - O[0], cam[1], cam[2] - O[1]] });
+    sm.forEach((c, ci) => {
+      const H = CASC[ci], tex = (2 * H) / SM;
+      const ox = cx - Math.round(cx / tex) * tex, oy = cy - Math.round(cy / tex) * tex;
+      // column-major: X=(r.P+ox)/H, Y=(u.P+oy)/H, Z=-(L.P)/D
+      c.LVP = [r[0] / H, u[0] / H, -L[0] / DEPTHR, 0, r[1] / H, u[1] / H, -L[1] / DEPTHR, 0,
+        r[2] / H, u[2] / H, -L[2] / DEPTHR, 0, ox / H, oy / H, 0, 1];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, c.fb);
+      gl.viewport(0, 0, SM, SM);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      pDepth.set({ uVP: c.LVP });
+      kinds.forEach((k, t) => {
+        if (!k.n || (t === 3 && ci === 1)) return; // grass only in the near cascade
+        pDepth.set({ uKind: t });
+        gl.bindVertexArray(k.vao);
+        gl.drawElementsInstanced(gl.TRIANGLES, k.count, gl.UNSIGNED_SHORT, 0, k.n);
+      });
+    });
+    gl.bindVertexArray(null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  const shadowUniforms = () => ({ uShM: sm[0].tex, uLVP: sm[0].LVP, uShM2: sm[1].tex, uLVP2: sm[1].LVP, uShOn: shOn });
+  return { update, draw, shadows, shadowUniforms, progs: [prog, pDepth] };
 }

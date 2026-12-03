@@ -82,6 +82,12 @@ void main(){
   if(rock>0.){
     float st=sin(vH*2.4+3.*gn(q*.004)+.8*gn(vec2(q.x+q.y,vH*4.)*.05));
     vec3 ra=vec3(.44,.28,.18)*(.82+.13*st+.08*gn(q*.3));
+    // bold sedimentary layering on cliffs: alternating red, cream and dark beds
+    float bed=sin(vH*.42+1.5*gn(q*.002))*.5+.5,cl=smoothstep(.6,1.4,slope);
+    ra=mix(ra,mix(vec3(.47,.24,.14),vec3(.58,.43,.31),smoothstep(.55,.8,bed))*(.93+.06*st+.1*gn(q*.08)),cl*.6);
+    // desert varnish streaks running down the faces
+    vec2 dn0=gr/max(slope,1e-3);
+    ra*=1.-.4*cl*smoothstep(.1,.6,gn(vec2(dot(q,vec2(-dn0.y,dn0.x))*.35,vH*.03)));
     ra=mix(ra,vec3(.16,.10,.07),.55*smoothstep(.1,.5,gn(q*.011))*smoothstep(.25,.6,slope));
     vec3 rn=vec3(gn(q*.7),0,gn(q*.7+9.))*.35+vec3(gn(q*3.1),0,gn(q*3.1+4.))*.12;
     N=normalize(mix(N,normalize(N0+rn),rock));
@@ -106,13 +112,13 @@ void main(){
   float r=RG+max(vH,0.)*.001,NV=max(dot(N,V),1e-3);
   float s2=mix(.3,.1,rock),A=1.-.5*s2/(s2+.33),B=.45*s2/(s2+.09);
   vec3 col=alb*.3183099*irr(N),Eg=vec3(0);
-  float csh=1.;
+  float csh=1.,vsh=dist<260.?vegShadow(vRel,.0015):1.;
   if(uSun.y>.03){vec2 pk=(vRel.xz+uSun.xz/uSun.y*(7000.-vH))*.001+uCamKm;csh=1.-.72*(1.-exp(-cloudD(pk,3)*3.2));}
   for(int i=0;i<2;i++){
     vec3 L=i==0?uSun:uMoon;
     float e=i==0?uSunK*csh:uMoonE;
     if(L.y<-.03||(i==1&&uSun.y>.05))continue;
-    vec3 Ts=tr(r,L.y)*limb(r,L.y)*e*(((i==0)==(uKey==0))?sh:1.);
+    vec3 Ts=tr(r,L.y)*limb(r,L.y)*e*(((i==0)==(uKey==0))?sh*vsh:1.);
     float NL=dot(N,L),LV=dot(L,V);
     float ss=LV-max(NL,0.)*NV,on=max(NL,0.)*(A+B*max(ss,0.)/max(max(NL,NV),1e-3)+B*min(ss,0.));
     float tg=sqrt(max(0.,(1.-LV)/(1.+LV)));
