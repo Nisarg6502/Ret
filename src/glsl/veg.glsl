@@ -18,14 +18,18 @@ void main(){
   vRel=w-uCamO;vN=n;vC=aC;
   gl_Position=uVP*vec4(vRel,1);
 }
+#elif defined(DEPTH)
+out vec4 o;
+void main(){o=vec4(1);}
 #else
 in vec3 vN,vC,vRel;
-uniform vec3 uSunD,uMoonD,uLs,uLm,uAmb;uniform highp sampler3D uAP;uniform vec2 uRes;uniform float uKeyE,uPE;
+uniform vec3 uSunD,uMoonD,uLs,uLm,uAmb;uniform highp sampler3D uAP;uniform vec2 uRes;uniform float uKeyE,uPE;uniform int uKey;
 out vec4 o;
 void main(){
   vec3 n=normalize(vN);
   if(!gl_FrontFacing)n=-n;
-  float ds=max(dot(n,uSunD)*.6+.4,0.),dm=max(dot(n,uMoonD)*.6+.4,0.);
+  float sv=vegShadow(vRel,.012);
+  float ds=max(dot(n,uSunD)*.6+.4,0.)*(uKey==0?sv:1.),dm=max(dot(n,uMoonD)*.6+.4,0.)*(uKey==1?sv:1.);
   vec3 col=vC*.3183*(uLs*ds+uLm*dm+uAmb*(.6+.4*n.y)*3.14);
   float dist=length(vRel);
   vec4 ap=texture(uAP,vec3(gl_FragCoord.xy/uRes,sqrt(dist/32000.)));

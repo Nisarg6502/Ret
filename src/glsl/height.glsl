@@ -205,9 +205,30 @@ float terrain(vec2 p,float s,out vec4 at){
   // rocky desert (hamada): stepped plateaus with escarpments, cut by sandy wadis, boulder-rough
   float R=1.-E;
   if(R>0.){
-    float pt=(fbm(p/3200.+21.,4)+.5)*4.5,stp=floor(pt)+smoothstep(.72,.92,fract(pt));
-    float hm=base+R*(6.+18.*stp)-11.*wadi(p)-5.;
+    float pt=(fbm(p/3200.+21.,4)+.5)*3.,stp=floor(pt)+smoothstep(.75,.95,fract(pt));
+    float hm=base+R*(4.+10.*stp)-11.*wadi(p)-5.;
     if(b3>0.)hm+=b3*(1.6*fbm(p/38.,3)+.6*fbm(p/9.,2));
+    // mesas: up to three tiers of near-vertical layered cliffs with jagged, eroded edges; the lower
+    // 40% of each cliff is a scree apron
+    float mn=fbm(p/2600.+33.,4)+.25*gn(p/600.)+b3*.035*fbm(p/60.+4.,3);
+    float ms=70.*max(smoothstep(.14,.15,mn),.35*smoothstep(.07,.145,mn));
+    // an upper caprock on the larger mesas, from its own noise so tiers are not concentric
+    float un=fbm(p/900.+71.,3)+(mn-.3)*1.6+b3*.03*fbm(p/40.+9.,2);
+    ms+=30.*smoothstep(.15,.16,mn)*max(smoothstep(.18,.19,un),.3*smoothstep(.12,.185,un));
+    hm+=R*R*ms;
+    // hoodoos and buttes: lone rock pillars standing on the plain
+    if(b3>0.){
+      vec2 hc=floor(p/700.);
+      for(int j=-1;j<=1+uZ;j++)for(int i=-1;i<=1+uZ;i++){
+        ivec2 k=ivec2(hc)+ivec2(i,j);uint q=hsh(k+ivec2(919,4127));
+        if((q&1u)==0u)continue;
+        vec2 c=(vec2(k)+.25+.5*vec2(float((q>>1)&255u),float((q>>9)&255u))/255.)*700.,d=p-c;
+        float rr=8.+17.*float((q>>17)&255u)/255.,dl=length(d)/rr;
+        if(dl>1.4)continue;
+        float hh=(25.+45.*float(q>>25)/127.)*(1.-smoothstep(.82,1.,dl+.12*gn(d/rr*2.)));
+        hm+=b3*R*R*hh;
+      }
+    }
     rk=max(rk,hm);
   }
   if(b3>0.)rk+=3.*b3*fbm(p/50.,3);

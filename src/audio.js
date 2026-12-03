@@ -67,6 +67,33 @@ export function updateAudio(u, flux) {
   set(nodes.hiss.g.gain, 0.12 * flux);
 }
 
+// A short warbling bird call (FM chirp), panned; quieter with distance.
+export function birdCall(dist) {
+  if (!ctx || !master || muted) return;
+  const t = ctx.currentTime, o = ctx.createOscillator(), m = ctx.createOscillator(), mg = ctx.createGain(), g = ctx.createGain();
+  const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+  const f = 2200 + Math.random() * 1800, n = 2 + Math.floor(Math.random() * 4), len = 0.08 + Math.random() * 0.07;
+  o.frequency.value = f;
+  m.frequency.value = 30 + Math.random() * 40;
+  mg.gain.value = f * 0.15;
+  m.connect(mg).connect(o.frequency);
+  const vol = 0.05 / (1 + dist / 60);
+  g.gain.setValueAtTime(0, t);
+  for (let i = 0; i < n; i++) {
+    const s = t + i * len * 1.6;
+    g.gain.linearRampToValueAtTime(vol, s + 0.01);
+    g.gain.linearRampToValueAtTime(0, s + len);
+    o.frequency.setValueAtTime(f * (1 + 0.15 * Math.sin(i * 2.1)), s);
+  }
+  o.connect(g);
+  if (pan) (pan.pan.value = Math.random() * 1.6 - 0.8), g.connect(pan).connect(master);
+  else g.connect(master);
+  o.start(t);
+  m.start(t);
+  o.stop(t + n * len * 1.6 + 0.1);
+  m.stop(t + n * len * 1.6 + 0.1);
+}
+
 export function footstep(strength = 1) {
   if (!ctx || !nodes) return;
   const t = ctx.currentTime, g = nodes.step.g.gain;

@@ -11,6 +11,7 @@ import vertVS from './glsl/t_vert.glsl';
 import fragFS from './glsl/t_frag.glsl';
 import cloud from './glsl/cloud.glsl';
 import skyl from './glsl/skyl.glsl';
+import shadowmap from './glsl/shadowmap.glsl';
 
 export const LV = 9;
 const mod = (a, n) => ((a % n) + n) % n;
@@ -21,7 +22,7 @@ export function createTerrain(G = 128) {
   const pGen = program(FS_VS, noise + height + genFS, defs);
   const pGrad = program(FS_VS, gradFS, defs);
   const pShadow = program(FS_VS, shadowFS, defs);
-  const pDraw = program(vertVS, noise + atmo + skyl + cloud + fragFS, defs);
+  const pDraw = program(vertVS, noise + atmo + skyl + cloud + shadowmap + fragFS, defs);
   const progs = [pGen, pGrad, pShadow, pDraw];
 
   const arr = (ifmt, fmt, type, filter) => texture([N, N, LV], ifmt, fmt, type, filter, gl.REPEAT, 'array');
